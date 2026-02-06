@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String          @id @default(uuid())
+  username       String          @unique
+  email          String          @unique
+  passwordHash   String
+  collegeId      String?
+  college        College?        @relation(fields: [collegeId], references: [id])
+  linkedProfiles LinkedProfile[]
+  solvedProblems SolvedProblem[]
+  stats          UserStats?
+  
+  friendsInitiated Friendship[] @relation("UserFriendsInitiated")
+  friendsReceived  Friendship[] @relation("UserFriendsReceived")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model College {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  domain    String?
+  users     User[]
+  createdAt DateTime @default(now())
+
+  @@map("colleges")
+}
+
+model LinkedProfile {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform    Platform
+  username    String
+  isVerified  Boolean   @default(false)
+  totalPoints  Int      @default(0)
+  easySolved   Int      @default(0)
+  mediumSolved Int      @default(0)
+  hardSolved   Int      @default(0)
+  lastSyncedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, platform])
+  @@map("linked_profiles")
+}
+
+enum Platform {
+  LEETCODE
+  CODEFORCES
+  GFG
+}
+
+model SolvedProblem {
+  id          String     @id @default(uuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform    Platform
+  problemSlug String
+  title       String?
+  difficulty  Difficulty
+  points      Int
+  solvedAt    DateTime
+
+  @@unique([userId, platform, problemSlug])
+  @@index([userId, solvedAt])
+  @@map("solved_problems")
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model UserStats {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalPoints  Int      @default(0)
+  easySolved   Int      @default(0)
+  mediumSolved Int      @default(0)
+  hardSolved   Int      @default(0)
+  dailyStats   Json?    @map("daily_stats") // Stores { "YYYY-MM-DD": count } for historic stats
+  updatedAt    DateTime @updatedAt
+
+  @@index([totalPoints(sort: Desc)])
+  @@map("user_stats")
+}
+
+model Friendship {
+  id        String          @id @default(uuid())
+  userId1   String
+  user1     User            @relation("UserFriendsInitiated", fields: [userId1], references: [id], onDelete: Cascade)
+  userId2   String
+  user2     User            @relation("UserFriendsReceived", fields: [userId2], references: [id], onDelete: Cascade)
+  status    FriendshipStatus @default(PENDING)
+  createdAt DateTime        @default(now())
+
+  @@map("friendships")
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  BLOCKED
+}
